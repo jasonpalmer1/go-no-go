@@ -11,7 +11,8 @@ only verified killers survive.
 
 I work in real estate finance and build software on the side. I built this because I kept
 falling in love with ideas, and I needed a process meaner than I am. It has killed several
-of my own ideas for a few dollars of API spend each — ideas that would have cost me months.
+of my own ideas for a fraction of what even one wasted week costs — ideas that would have
+eaten months.
 
 ## How it works
 
@@ -108,8 +109,9 @@ protocol works as plain prompting too.
 ## Cost & tuning
 
 A full commercial run spawns ~20–30 sub-agents (6 lens researchers + up to 4 verifiers
-each + forge + synthesis). On Sonnet-class models that's typically a few dollars — the
-price of a coffee to avoid a dead-end month. Weights are tunable per idea (a regulated
+each + forge + synthesis), most doing live web research. Expect roughly $10–20 of API
+usage on Sonnet-class models depending on how deep the research goes — cheap insurance
+against a dead-end month. Weights are tunable per idea (a regulated
 product might weight legal/ToS higher); edit the lens tables at the top of the script.
 
 Do not skip Stage 3 to save tokens. Unverified findings are leads, not truths — in every
