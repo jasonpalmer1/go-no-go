@@ -295,6 +295,12 @@ async function proofOneLens(lens) {
   const topSupport = findings.filter(f => f.severity === 'supports').slice(0, 1)
   const toVerify = [...damaging, ...topSupport]
   const verifications = []
+  if (toVerify.length > 0) {
+    // Signal the Stress stage for this lens's damaging/support findings —
+    // Proof and Stress are interleaved per lens (see comment above), so
+    // this fires once per lens rather than once for the whole run.
+    phase('Stress')
+  }
   if (serial) {
     // one stress agent at a time — minimize concurrent load during API overload
     for (const f of toVerify) {
@@ -305,7 +311,12 @@ async function proofOneLens(lens) {
     const verifs = await parallel(
       toVerify.map(f => () =>
         agent(verifyPrompt(f, lens, plan.thesis), { label: `stress:${lens.key}`, phase: 'Stress', schema: VERDICT_SCHEMA, model: 'sonnet' })
-          .then(v => ({ finding: f, verdict: v }))
+          // Only wrap into a { finding, verdict } record when the agent call
+          // actually returned something — otherwise resolve to null so the
+          // filter(Boolean) below drops it instead of pushing a
+          // { finding, verdict: null } record (a failed verification is not
+          // the same as "no verified deal-killer found").
+          .then(v => (v ? { finding: f, verdict: v } : null))
       )
     )
     verifications.push(...verifs.filter(Boolean))
@@ -334,5 +345,37 @@ const digest = await agent(
   synthPrompt(plan, cleanLensData, lenses, mode),
   { label: 'synthesize', phase: 'Synthesize', schema: DIGEST_SCHEMA, model: 'sonnet' }
 )
+
+// ─── Post-process: recompute the veto deterministically ──────────────────────
+// The synthesis prompt already asks the model to apply the veto rule, but an
+// LLM can misapply or drop it. Recompute vetoTriggered directly from the raw
+// verification data (a verified "kills" finding — holdsUp=true AND
+// revisedSeverity="kills") so the flag is trustworthy regardless of what the
+// model claimed, and — for commercial mode, where the veto rule is defined —
+// enforce the cap on finalVerdict.call rather than trusting the model's call.
+function computeVetoTriggered(lensData) {
+  return lensData.some(lens =>
+    (lens.verifications || []).some(
+      ({ verdict }) => verdict && verdict.holdsUp === true && verdict.revisedSeverity === 'kills'
+    )
+  )
+}
+
+const vetoTriggered = computeVetoTriggered(cleanLensData)
+
+if (digest && digest.finalVerdict) {
+  digest.finalVerdict.vetoTriggered = vetoTriggered
+
+  if (vetoTriggered && mode === 'commercial') {
+    // VETO caps the call to NO-GO, or at most CONDITIONAL-GO if a
+    // repositioning path exists — never raises it.
+    const RANK = { 'GO': 2, 'CONDITIONAL-GO': 1, 'NO-GO': 0 }
+    const cap = digest.finalVerdict.repositioningPath ? 'CONDITIONAL-GO' : 'NO-GO'
+    const currentRank = RANK[digest.finalVerdict.call] ?? 0
+    if (currentRank > RANK[cap]) {
+      digest.finalVerdict.call = cap
+    }
+  }
+}
 
 return { plan, digest, lensCount: cleanLensData.length, mode }

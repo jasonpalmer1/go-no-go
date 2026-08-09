@@ -65,6 +65,14 @@ VETO: any single VERIFIED deal-killer (a "kills" finding that survived Stage 3)
 This mirrors real-estate underwriting: synthesize the signals, but one severe verified
 deal-killer caps the deal. Weights are tunable per idea like a `scoring.config`.
 
+**Implementation note:** the workflow script asks the synthesis model to apply this rule,
+but doesn't stop there — after synthesis it recomputes `vetoTriggered` directly from the
+raw per-lens verification records (any `holdsUp=true` + `revisedSeverity="kills"`) and, in
+commercial mode, forcibly caps `finalVerdict.call` to match (never raises it). This keeps
+the veto trustworthy even if the model mis-scores or drops it. Only successful verification
+calls count — a verification that failed/errored out is dropped rather than treated as
+either "held" or "refuted."
+
 ---
 
 ## Worked Example — "StockX for used cars" (2026-07-03)

@@ -56,6 +56,9 @@ VETO: any single VERIFIED deal-killer caps the verdict to NO-GO
 
 This is the underwriting brain: synthesize the signals, but one severe verified problem
 caps the deal. A high composite with one verified methodology kill is still a NO-GO.
+The veto isn't just a prompt instruction — the script recomputes it deterministically
+from the raw verification data after synthesis and enforces the cap on the final call,
+so it can't be silently dropped by the model.
 
 ## Real example: "StockX for used cars"
 
